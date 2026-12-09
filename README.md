@@ -56,7 +56,7 @@ cmp index.txt draft.txt
 
 ## 平台与语言
 
-预构建覆盖 Linux、FreeBSD 和 macOS 的 amd64 与 arm64。Linux 版静态链接 musl；FreeBSD 版在 13.5 上构建；macOS 版的部署目标是 Intel 10.13 和 Apple Silicon 11.0。终端需要能显示 UTF-8。可以在发布页下载程序包、校验和以及离线使用告知。[发行版本](https://github.com/Torrekie/newbie-shell/releases/latest)
+预构建覆盖 Linux、FreeBSD 和 macOS 的 amd64 与 arm64。Linux 版静态链接 musl，FreeBSD 版在 13.5 上构建。两个 macOS 包由 Linux runner 交叉编译，部署目标为 Intel 10.13 和 Apple Silicon 11.0。终端需要能显示 UTF-8。[下载发行包、校验和与离线告知](https://github.com/Torrekie/newbie-shell/releases/latest)
 
 教学文字跟随语言环境。用 `NEWBIE_SHELL_LANG=en` 或 `NEWBIE_SHELL_LANG=zh` 可以指定英文或简体中文，`NO_COLOR=1` 可以关闭教学配色。若要自己构建，在仓库目录运行：
 

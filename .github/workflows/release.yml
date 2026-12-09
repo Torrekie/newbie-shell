@@ -28,8 +28,8 @@ jobs:
         include:
           - { os: linux, arch: amd64, runner: ubuntu-24.04 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          - { os: darwin, arch: amd64, runner: macos-15-intel }
-          - { os: darwin, arch: arm64, runner: macos-15 }
+          - { os: darwin, arch: amd64, runner: ubuntu-24.04 }
+          - { os: darwin, arch: arm64, runner: ubuntu-24.04 }
           - { os: freebsd, arch: amd64, guest: x86_64, runner: ubuntu-24.04 }
           - { os: freebsd, arch: arm64, guest: aarch64, runner: ubuntu-24.04 }
     steps:
@@ -52,9 +52,18 @@ jobs:
           docker run --rm -e RELEASE_TAG -v "$PWD:/src" -w /src alpine:3.22 sh -ec '
             apk add --no-cache build-base linux-headers
             sh .github/scripts/package.sh'
-      - name: Build on macOS
+      - name: Install Zig and its Darwin libc interfaces
         if: matrix.os == 'darwin'
-        run: sh .github/scripts/package.sh
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.15.2
+          use-cache: false
+      - name: Cross-build and inspect the macOS binary on Linux
+        if: matrix.os == 'darwin'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lld-18 llvm-18
+          sh .github/scripts/package.sh Darwin "${{ matrix.arch }}"
       - name: Build on FreeBSD 13.5
         if: matrix.os == 'freebsd'
         uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0

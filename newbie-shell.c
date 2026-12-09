@@ -2361,8 +2361,33 @@ static int sh_add(struct sh_output *o, const char *s)
 
 #if defined(__APPLE__)
 #include <dlfcn.h>
+#if defined(NEWBIE_MACOS_AUDIO_ABI) && NEWBIE_MACOS_AUDIO_ABI
+/* SDK-less macOS cross-builds use the public ABI from AudioHardwareBase.h,
+   AudioHardware.h and AudioServices.h for the two dlsym calls below. */
+typedef uint32_t UInt32;
+typedef int32_t OSStatus;
+typedef float Float32;
+typedef UInt32 AudioObjectID;
+typedef AudioObjectID AudioDeviceID;
+typedef UInt32 SystemSoundID;
+typedef struct AudioObjectPropertyAddress {
+    UInt32 mSelector;
+    UInt32 mScope;
+    UInt32 mElement;
+} AudioObjectPropertyAddress;
+enum {
+    kAudioObjectSystemObject = 1,
+    kAudioHardwarePropertyDefaultSystemOutputDevice = 0x734f7574, /* sOut */
+    kAudioObjectPropertyScopeGlobal = 0x676c6f62, /* glob */
+    kAudioDevicePropertyScopeOutput = 0x6f757470, /* outp */
+    kAudioDevicePropertyMute = 0x6d757465, /* mute */
+    kAudioDevicePropertyVolumeScalar = 0x766f6c6d, /* volm */
+    kSystemSoundID_UserPreferredAlert = 0x1000
+};
+#else
 #include <CoreAudio/AudioHardware.h>
 #include <AudioToolbox/AudioServices.h>
+#endif
 #elif defined(__linux__)
 #include <dlfcn.h>
 /* Old glibc releases provide these in a separate libdl. Building with
@@ -6019,7 +6044,7 @@ int main(int argc, char **argv)
     if (!language || !*language) language = getenv("LANG");
     ui_english = !language || strncmp(language, "zh", 2);
     audible = argc == 2 && !strcmp(argv[1], "--bell");
-    if (argc == 2 && !strcmp(argv[1], "--version")) { puts("newbie-shell 1.2"); return 0; }
+    if (argc == 2 && !strcmp(argv[1], "--version")) { puts("newbie-shell 1.2.1"); return 0; }
     if (argc != 1 && !audible && !(argc == 2 && !strcmp(argv[1], "-i"))) {
         int help = argc == 2 && !strcmp(argv[1], "--help");
         fputs(ui_english ?
