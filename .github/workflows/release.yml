@@ -1,0 +1,102 @@
+name: Build and release
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: amd64, runner: ubuntu-24.04 }
+          - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          - { os: darwin, arch: amd64, runner: macos-15-intel }
+          - { os: darwin, arch: arm64, runner: macos-15 }
+          - { os: freebsd, arch: amd64, guest: x86_64, runner: ubuntu-24.04 }
+          - { os: freebsd, arch: arm64, guest: aarch64, runner: ubuntu-24.04 }
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with static musl
+        if: matrix.os == 'linux'
+        run: |
+          docker run --rm -e RELEASE_TAG -v "$PWD:/src" -w /src alpine:3.22 sh -ec '
+            apk add --no-cache build-base linux-headers
+            sh .github/scripts/package.sh'
+      - name: Build on macOS
+        if: matrix.os == 'darwin'
+        run: sh .github/scripts/package.sh
+      - name: Build on FreeBSD 13.5
+        if: matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '13.5'
+          arch: ${{ matrix.guest }}
+          envs: RELEASE_TAG
+          run: sh .github/scripts/package.sh
+      - name: Store archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: newbie-shell-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/newbie-shell-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: newbie-shell-*
+          merge-multiple: true
+          path: dist
+      - name: Publish complete release
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          files=(newbie-shell-{darwin,freebsd,linux}-{amd64,arm64}.tar.gz)
+          tar -xzf "${files[0]}" LICENSE NOTICE.md
+          files+=(LICENSE NOTICE.md)
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat > notes.md <<EOF
+          Each archive includes the program, its manual, license and offline usage notice.
+
+          **Before running** — The session can show flashes, high-contrast full-screen patterns and imagery that some people may find intensely disturbing. Sound starts off. Use a dedicated terminal tab or window. Closing it ends the session at any time. [Read the usage notice for this version](https://github.com/$GH_REPO/blob/$TAG/NOTICE.md).
+
+          **运行前请阅读**：后段可能出现闪动、高对比度全屏画面，以及可能引起强烈不适的图像。声音默认关闭。请在单独的终端标签页或窗口中运行，随时可以关闭该标签页或窗口结束体验。[阅读本版本的使用告知](https://github.com/$GH_REPO/blob/$TAG/NOTICE.md)。
+          EOF
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" != true ]]; then
+              echo "Release $TAG is already public." >&2
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --verify-tag --draft --title "newbie-shell $TAG" \
+              --notes-file notes.md
+          fi
+          # A failed upload leaves the release in draft for a retry.
+          gh release upload "$TAG" "${files[@]}" SHA256SUMS --clobber
+          gh release edit "$TAG" --notes-file notes.md --draft=false --latest

@@ -1,0 +1,229 @@
+.Dd December 10, 2026
+.Dt NEWBIE-SHELL 6
+.Os
+.Sh NAME
+.Nm newbie-shell
+.Nd interactive digital horror work in the form of a Unix shell tutorial
+.Sh SYNOPSIS
+.Nm
+.Op Fl i | Fl -bell
+.Nm
+.Fl -help
+.Nm
+.Fl -version
+.Sh DESCRIPTION
+.Nm
+opens at a shell prompt in a practice directory.
+Its exercises teach directory navigation, file editing, redirection,
+pipelines, and reading system information.
+As the session progresses, characters from the user's own commands and
+output reappear in displaced columns, split into colour channels, or
+briefly appear in the wrong encoding.
+Later displays can occupy the whole terminal and contain moving,
+blinking eye imagery.
+There is no visual safety mode.
+Sound is off by default.
+.Pp
+Use a dedicated terminal window.
+To end the work, close that window or signal its process from another
+terminal as described under
+.Sx Ending the session .
+Standard input and standard output must both be terminals for an
+interactive session.
+The display requires a UTF-8 locale and a terminal that interprets
+cursor positioning and display attributes.
+.Pp
+The invocation accepts at most one option.
+.Bl -tag -width Ds
+.It Fl i
+Start an interactive session.
+This is the default with no arguments.
+.It Fl -bell
+Start an interactive session with terminal bell requests enabled.
+The terminal decides whether to sound a bell or display a visual alert.
+.It Fl -help
+Print usage information and exit.
+.It Fl -version
+Print the program version and exit.
+.El
+.Ss Using the practice shell
+Instructions begin with a
+.Sq #
+character.
+Indented lines give commands to type at the prompt.
+Type one command at a time and press Return.
+Use the arrow keys to edit or recall a command.
+Tab completes command and file names.
+.Pp
+At this prompt,
+.Ic hint
+repeats the current suggestion,
+.Ic help
+lists available commands, and
+.Ic man
+opens the built-in handbook.
+For example,
+.Ic man ls
+opens the practice lesson on listing directories.
+Press
+.Sq q
+to leave the reader.
+To read this installed system manual instead, enter
+.Ic man 6 newbie-shell
+in the host shell.
+The practice commands
+.Ic guide off
+and
+.Ic guide on
+hide and restore automatic instruction.
+.Pp
+The practice file system starts in
+.Pa /workshop .
+Its notes, editable copies, command history, and session log live in the
+process's memory and are discarded when it terminates.
+For example,
+.Pa /workshop/notes/session.log
+shows recent commands together with their output.
+Following this log with
+.Ic tail -f
+can feed the displayed text back into the recording.
+.Pp
+The prompt interprets a limited command language.
+File commands, redirection targets, the editor, and the pager use the
+practice volume.
+A small set of read-only queries can obtain real host information through
+.Ic uname
+and
+.Ic getconf ,
+and through
+.Ic lscpu
+on Linux or selected
+.Ic sysctl
+keys on other supported systems.
+With SSH, host queries describe the machine on which
+.Nm
+is running.
+.Ss Sound
+.Ic sound status
+reports the current route.
+.Ic sound on
+selects a local system sound route when available, with the terminal
+bell as a fallback.
+.Ic sound native
+requests the local route.
+.Ic sound bell
+selects the terminal bell.
+An SSH session uses the client terminal for bell requests.
+Use
+.Ic sound off
+to silence the work.
+.Ss Ending the session
+.Ic exit ,
+.Ic logout ,
+and Control-D on an empty input line enter the work's closing display.
+The printed word
+.Sq logout
+is part of that display.
+Keystrokes can affect its appearance while the process still owns the
+terminal.
+Control-C interrupts some foreground activities, including an ordinary
+log follow, but does not reliably end the work.
+.Pp
+To stop the process while keeping its window open, open a second
+terminal on the same host and list process IDs, terminals, and names.
+.Bd -literal -offset indent
+ps -A -o pid,tty,comm
+.Ed
+.Pp
+Identify the
+.Nm
+process attached to the dedicated terminal.
+In the second terminal, send that process
+.Dv SIGTERM
+by substituting its numeric ID for
+.Ar pid
+in the following command.
+.Pp
+.D1 Ic kill Fl TERM Ar pid
+.Pp
+On a handled termination the program restores the saved terminal input
+settings and leaves its alternate display if active.
+If an enclosing shell is still running in the window, its prompt then
+becomes available again.
+.Sh ENVIRONMENT
+.Bl -tag -width NEWBIE_SHELL_GLYPHS
+.It Ev NEWBIE_SHELL_LANG
+Select the language of instruction.
+Use
+.Cm en
+for English or
+.Cm zh
+for Chinese.
+The first nonempty value among
+.Ev NEWBIE_SHELL_LANG ,
+.Ev LC_ALL ,
+.Ev LC_MESSAGES ,
+and
+.Ev LANG
+chooses Chinese when it starts with
+.Sq zh
+and English otherwise.
+.It Ev LC_CTYPE
+Controls character decoding and display-width calculations, subject to
+the usual locale precedence.
+If the active character encoding is not UTF-8, the program tries
+available UTF-8 locales.
+.It Ev NEWBIE_SHELL_GLYPHS
+Choose one of
+.Cm auto
+(the default),
+.Cm basic ,
+.Cm utf8 ,
+or
+.Cm extended
+for the display character repertoire.
+.Cm basic
+restricts the effects repertoire while retaining visual disturbances.
+.It Ev TERM , TERM_PROGRAM , COLORTERM
+Describe the terminal and influence the choice of colour, character,
+and graphics rendering.
+.Ev TERM
+set to
+.Cm dumb
+is rejected for an interactive session.
+.It Ev NO_COLOR
+A nonempty value requests uncoloured text styling.
+.It Ev SHELL , PS1
+Influence the simulated prompt.
+A supported subset of prompt formatting is interpreted in process.
+.It Ev LS_COLORS , LSCOLORS , CLICOLOR , CLICOLOR_FORCE , TIME_STYLE
+Supply colour and time-format preferences for simulated directory
+listings, subject to the selected GNU or BSD listing conventions.
+.It Ev MANPAGER , PAGER , LESS , MANWIDTH
+Recognized settings influence the appearance and paging of the built-in
+handbook and file reader.
+The program does not execute a pager command from these variables.
+.El
+.Sh FILES
+The installed paths below are relative to the installer's
+.Fl -prefix
+directory, which defaults to
+.Pa $HOME/.local .
+.Bl -tag -width Ds
+.It Pa bin/newbie-shell
+Executable.
+.It Pa share/man/man6/newbie-shell.6
+This system manual page.
+.It Pa share/licenses/newbie-shell/
+Installed license, notices, and installation manifest.
+.El
+.Sh EXIT STATUS
+The program exits with status 0 on normal completion, 1 on a terminal
+or initialization error, or 2 for invalid usage or an invalid glyph
+setting.
+An external termination signal handled by the process yields a status
+of 128 plus the signal number.
+.Sh SEE ALSO
+.Xr kill 1 ,
+.Xr man 1 ,
+.Xr ps 1
